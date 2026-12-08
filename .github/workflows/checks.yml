@@ -43,6 +43,11 @@ jobs:
       - name: The tests of the engine
         run: cargo test --workspace
 
+      # The body of a release is written by a script: its test runs here, so a
+      # broken body is found before a tag is pushed.
+      - name: The test of the notes of a release
+        run: scripts/release-notes.test.sh
+
       - name: The tests of the app
         working-directory: crates/genmsi-app
         run: |

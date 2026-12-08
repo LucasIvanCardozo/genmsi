@@ -330,6 +330,12 @@ jobs:
     needs: [release, publicar-pacman, publicar-flatpak]
     runs-on: ubuntu-24.04
     steps:
+      # The whole history and its tags: the notes look for the previous tag
+      # and for the news of this one in `docs/releases/`.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: Los archivos del release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -348,96 +354,12 @@ jobs:
         run: gh release upload "$RELEASE_TAG" SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
 
       # The body of the release, in Spanish: it is what the person who
-      # installs the app reads.
+      # installs the app reads. `scripts/release-notes.sh` writes it: the news
+      # of `docs/releases/<tag>.md`, a table of downloads per system, what to
+      # do the first time the app opens, and the sums.
       - name: El cuerpo del release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          {
-            echo "GenMSI: simulador de eventos discretos al estilo GPSS."
-            echo
-            echo "Este release trae un instalador por sistema, todos de la misma"
-            echo "versión. \`SHA256SUMS\` tiene la suma SHA256 de cada archivo: se"
-            echo "verifica con \`sha256sum -c SHA256SUMS\`."
-            echo
-            echo "QUÉ HAY EN CADA ARCHIVO Y CÓMO SE INSTALA"
-            echo "------------------------------------------"
-            echo
-            for f in $(find archivos -type f | sort); do
-              name="$(basename "$f")"
-              # The file of sums carries the name with the './' that the glob
-              # wrote, so the prefix comes off before the comparison.
-              sum="$(awk -v n="$name" '{sub(/^\.\//, "", $2)} $2 == n {print $1}' SHA256SUMS)"
-              case "$name" in
-                *.deb)
-                  que="Linux (Debian, Ubuntu y derivados): el paquete de Debian."
-                  como="sudo dpkg -i $name"
-                  ;;
-                *.rpm)
-                  que="Linux (Fedora, openSUSE y derivados): el paquete RPM."
-                  como="sudo dnf install ./$name"
-                  ;;
-                *.pkg.tar.zst)
-                  que="CachyOS, Arch y derivados: el paquete de pacman."
-                  como="sudo pacman -U $name"
-                  ;;
-                *.dmg)
-                  que="macOS (Intel y Apple Silicon): la imagen de disco."
-                  como="abrirla y arrastrar GenMSI a «Aplicaciones»"
-                  ;;
-                *.app.tar.gz)
-                  que="macOS: la aplicación, sin instalar."
-                  como="descomprimirla y abrir GenMSI.app"
-                  ;;
-                *-setup.exe)
-                  que="Windows x64: el instalador."
-                  como="abrirlo y seguir los pasos"
-                  ;;
-                *.msi)
-                  que="Windows x64: el instalador para el sistema."
-                  como="abrirlo, o pasarlo a una política del sistema"
-                  ;;
-                *.flatpak)
-                  que="Linux: el paquete de Flatpak (usa el WebKitGTK del sistema)."
-                  como="flatpak install --bundle $name"
-                  ;;
-                *.flatpakref)
-                  que="Linux: la referencia del Flatpak."
-                  como="flatpak install --from $name"
-                  ;;
-                *.tar.gz)
-                  que="Linux x86_64: la versión portable, sin instalar."
-                  como="descomprimirlo y correr ./genmsi-app-desktop"
-                  ;;
-                PKGBUILD)
-                  que="El PKGBUILD del paquete de pacman, con la suma real de la fuente: es el archivo que se sube a la AUR."
-                  como=""
-                  ;;
-                SRCINFO)
-                  que="El .SRCINFO del paquete de pacman: el archivo que la AUR sirve (bajalo con este nombre y ponele el nombre .SRCINFO antes de subirlo)."
-                  como=""
-                  ;;
-                *)
-                  que="Un archivo de este release."
-                  como=""
-                  ;;
-              esac
-              echo "### \`$name\`"
-              echo
-              echo "$que"
-              echo
-              if [ -n "$como" ]; then
-                echo "Se instala con:"
-                echo
-                echo "    $como"
-                echo
-              fi
-              echo "SHA256: \`$sum\`"
-              echo
-            done
-            echo "QUÉ NECESITA"
-            echo "------------"
-            echo "El programa usa el WebKitGTK del sistema (GTK 3 y WebKitGTK 4.1), que"
-            echo "traen las distribuciones de escritorio."
-          } > notas.md
+          scripts/release-notes.sh "$RELEASE_TAG" archivos SHA256SUMS "$GITHUB_REPOSITORY" > notas.md
           gh release edit "$RELEASE_TAG" --notes-file notas.md --repo "$GITHUB_REPOSITORY"

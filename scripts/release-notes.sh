@@ -85,37 +85,38 @@ done < <(find "$dir" -maxdepth 1 -type f | while IFS= read -r f; do
 done | LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2 | cut -f2-)
 
 # The row of a file: the system, the link, the size and how it is installed.
+# The row of a file: the system, the link, the size and how it is installed.
+# Every paragraph of the body stays on one line: GitHub turns each newline of
+# a release body into a line break, so a wrapped paragraph reads as a narrow
+# column.
 row() {
   local name="$1" system install
   case "$name" in
-    *-setup.exe) system="Windows 10/11 (x64) — **recomendado**"; install="Abrirlo y seguir el asistente." ;;
-    *.msi) system="Windows 10/11 (x64), para instalar en varias máquinas"; install="Abrirlo, o distribuirlo con una política del sistema." ;;
-    *.dmg) system="macOS (Intel y Apple Silicon)"; install="Abrir la imagen y arrastrar GenMSI a «Aplicaciones»." ;;
-    *.app.tar.gz) system="macOS, sin instalar"; install="Descomprimirlo y abrir \`GenMSI.app\`." ;;
-    *_amd64.deb) system="Debian, Ubuntu, Mint (x86_64)"; install="\`sudo apt install ./$name\`" ;;
-    *_arm64.deb) system="Debian, Ubuntu (ARM64)"; install="\`sudo apt install ./$name\`" ;;
-    *.x86_64.rpm) system="Fedora, openSUSE (x86_64)"; install="\`sudo dnf install ./$name\`" ;;
-    *.aarch64.rpm) system="Fedora, openSUSE (ARM64)"; install="\`sudo dnf install ./$name\`" ;;
-    *.pkg.tar.zst) system="Arch, CachyOS, Manjaro (x86_64)"; install="\`sudo pacman -U $name\`" ;;
-    *.flatpak) system="Cualquier distribución con Flatpak"; install="\`flatpak install --user --bundle ./$name\`" ;;
-    *.flatpakref) system="Cualquier distribución con Flatpak"; install="\`flatpak install --from $name\`" ;;
-    *.AppImage) system="Cualquier distribución (x86_64)"; install="\`chmod +x $name\` y abrirlo." ;;
-    *.tar.gz) system="Linux x86_64, portable (sin instalar)"; install="Descomprimirlo y correr \`./genmsi-app-desktop\`." ;;
-    *) system="—"; install="—" ;;
+    *-setup.exe) system="**Windows** 10/11"; install="Abrir y seguir el asistente." ;;
+    *.msi) system="**Windows** 10/11 (MSI, para administradores)"; install="Abrir, o distribuir por política." ;;
+    *.dmg) system="**macOS** (Intel y Apple Silicon)"; install="Abrir y arrastrar GenMSI a «Aplicaciones»." ;;
+    *.app.tar.gz) system="**macOS**, sin instalar"; install="Descomprimir y abrir \`GenMSI.app\`." ;;
+    *_amd64.deb) system="**Debian / Ubuntu** (x86_64)"; install="\`sudo apt install ./$name\`" ;;
+    *_arm64.deb) system="**Debian / Ubuntu** (ARM64)"; install="\`sudo apt install ./$name\`" ;;
+    *.x86_64.rpm) system="**Fedora / openSUSE** (x86_64)"; install="\`sudo dnf install ./$name\`" ;;
+    *.aarch64.rpm) system="**Fedora / openSUSE** (ARM64)"; install="\`sudo dnf install ./$name\`" ;;
+    *.pkg.tar.zst) system="**Arch / CachyOS** (x86_64)"; install="\`sudo pacman -U $name\`" ;;
+    *.flatpak) system="**Flatpak** (cualquier distribución)"; install="\`flatpak install --user --bundle ./$name\`" ;;
+    *.flatpakref) system="**Flatpak** (cualquier distribución)"; install="\`flatpak install --from $name\`" ;;
+    *.AppImage) system="**Linux** (x86_64)"; install="\`chmod +x $name\` y abrir." ;;
+    *.tar.gz) system="**Linux** portable (x86_64)"; install="Descomprimir y correr \`./genmsi-app-desktop\`." ;;
+    *) system="Otro archivo"; install="—" ;;
   esac
   printf '| %s | %s | %s | %s |\n' "$system" "$(link "$name")" "$(size "$dir/$name")" "$install"
 }
 
-table() {
-  echo "| Sistema | Archivo | Tamaño | Cómo se instala |"
-  echo "|---|---|---|---|"
-  local name
-  for name in "$@"; do row "$name"; done
-  echo
-}
-
-echo "**GenMSI $version** — simulador de eventos discretos al estilo GPSS: se dibuja un"
-echo "modelo de colas, se corre y se leen el informe y los gráficos de la corrida."
+echo "<div align=\"center\">"
+echo
+echo "# GenMSI $version"
+echo
+echo "Simulador de eventos discretos al estilo GPSS: dibujas un modelo de colas, lo corres y lees el informe y los gráficos."
+echo
+echo "</div>"
 echo
 
 echo "## Novedades"
@@ -146,70 +147,45 @@ else
   echo
 fi
 if [ -n "$prev" ]; then
-  echo "Todos los cambios: [\`$prev...$tag\`](https://github.com/$repo/compare/$prev...$tag)."
+  echo "Todos los cambios: [\`$prev...$tag\`](https://github.com/$repo/compare/$prev...$tag)"
   echo
 fi
 
 echo "## Descargas"
 echo
-echo "Todos los archivos son de la misma versión. Basta con **uno**: el de tu sistema."
+echo "Baja **un solo archivo**: el de tu sistema."
 echo
-if [ "${#windows[@]}" -gt 0 ]; then echo "### Windows"; echo; table "${windows[@]}"; fi
-if [ "${#macos[@]}" -gt 0 ]; then echo "### macOS"; echo; table "${macos[@]}"; fi
-if [ "${#linux[@]}" -gt 0 ]; then echo "### Linux"; echo; table "${linux[@]}"; fi
-if [ "${#others[@]}" -gt 0 ]; then echo "### Otros archivos"; echo; table "${others[@]}"; fi
-
-echo "## La primera vez que se abre"
-echo
-echo "Los instaladores no están firmados con un certificado de Apple ni de Microsoft,"
-echo "así que el sistema avisa la primera vez:"
-echo
-echo "- **Windows**: SmartScreen muestra «Windows protegió su PC». Se sigue con"
-echo "  «Más información» → «Ejecutar de todas formas»."
-echo "- **macOS**: si dice que GenMSI «está dañado» o que «no se puede abrir», se"
-echo "  quita la cuarentena de la descarga y se abre de nuevo:"
-echo
-echo '  ```sh'
-echo '  xattr -dr com.apple.quarantine /Applications/GenMSI.app'
-echo '  ```'
-echo
-echo "- **Linux**: la aplicación usa el WebKitGTK del sistema (GTK 3 y WebKitGTK 4.1)."
-echo "  Los paquetes \`.deb\`, \`.rpm\` y de pacman lo instalan solos; para la versión"
-echo "  portable, en Debian y Ubuntu: \`sudo apt install libwebkit2gtk-4.1-0\`."
+echo "| Sistema | Archivo | Tamaño | Instalación |"
+echo "|---|---|---|---|"
+for name in ${windows[@]+"${windows[@]}"} ${macos[@]+"${macos[@]}"} ${linux[@]+"${linux[@]}"} ${others[@]+"${others[@]}"}; do
+  row "$name"
+done
 echo
 
-if [ "${#packagers[@]}" -gt 0 ]; then
-  echo "## Para empaquetadores"
-  echo
-  for name in "${packagers[@]}"; do
-    case "$name" in
-      PKGBUILD) echo "- $(link "$name"): el PKGBUILD del paquete de pacman, con la suma real de la fuente (el que se sube a la AUR)." ;;
-      SRCINFO) echo "- $(link "$name"): el \`.SRCINFO\` de ese paquete. Se renombra a \`.SRCINFO\` antes de subirlo a la AUR." ;;
-    esac
-  done
-  echo
-fi
+echo "> [!NOTE]"
+echo "> Los instaladores no están firmados, así que el sistema avisa la primera vez. **Windows**: en SmartScreen, «Más información» → «Ejecutar de todas formas». **macOS**: si dice que GenMSI «está dañado», ejecuta \`xattr -dr com.apple.quarantine /Applications/GenMSI.app\`. **Linux** (versión portable): necesita WebKitGTK 4.1 (\`sudo apt install libwebkit2gtk-4.1-0\`)."
+echo
 
-echo "## Verificar la descarga"
+echo "<details><summary><b>Verificar la descarga (SHA256)</b></summary>"
 echo
-echo "[\`SHA256SUMS\`]($url/SHA256SUMS) tiene la suma SHA256 de cada archivo. Con el"
-echo "archivo descargado en la misma carpeta:"
-echo
-echo '```sh'
-echo 'sha256sum -c SHA256SUMS --ignore-missing'
-echo '```'
-echo
-echo "En Windows, la suma de un archivo se calcula con PowerShell y se compara con la"
-echo "de la lista:"
-echo
-echo '```powershell'
-echo "Get-FileHash .\\GenMSI_${version}_x64-setup.exe -Algorithm SHA256"
-echo '```'
-echo
-echo "<details><summary>Las sumas</summary>"
+echo "Con el archivo y [\`SHA256SUMS\`]($url/SHA256SUMS) en la misma carpeta: \`sha256sum -c SHA256SUMS --ignore-missing\`. En Windows: \`Get-FileHash .\\GenMSI_${version}_x64-setup.exe\` y comparar con la lista."
 echo
 echo '```text'
 sed -E 's#  \./#  #' "$sums"
 echo '```'
 echo
 echo "</details>"
+
+if [ "${#packagers[@]}" -gt 0 ]; then
+  echo
+  echo "<details><summary><b>Para empaquetadores (AUR)</b></summary>"
+  echo
+  for name in "${packagers[@]}"; do
+    case "$name" in
+      PKGBUILD) echo "- $(link "$name"): el PKGBUILD del paquete de pacman, con la suma real de la fuente." ;;
+      SRCINFO) echo "- $(link "$name"): su \`.SRCINFO\`; se renombra a \`.SRCINFO\` antes de subirlo." ;;
+    esac
+  done
+  echo
+  echo "</details>"
+fi

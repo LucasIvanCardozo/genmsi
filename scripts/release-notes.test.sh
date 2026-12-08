@@ -35,12 +35,13 @@ done
 "$script" v9.9.9 "$work/files" "$work/SHA256SUMS" dueno/repo v0.0.0-no-existe \
   > "$work/notas.md" 2> "$work/err" || true
 
-check "the version is in the title" has "**GenMSI 9.9.9**"
+check "the version is in the title" has "# GenMSI 9.9.9"
 check "the news have their section" has "## Novedades"
 check "the comparison links the two tags" has "https://github.com/dueno/repo/compare/v0.0.0-no-existe...v9.9.9"
-check "each system has its section" bash -c "grep -qx '### Windows' '$work/notas.md' && grep -qx '### macOS' '$work/notas.md' && grep -qx '### Linux' '$work/notas.md'"
-check "an unknown file is listed apart" has "### Otros archivos"
-check "the first-run notes are there" has "## La primera vez que se abre"
+check "Windows, then macOS, then Linux" bash -c \
+  "[ \$(grep -n 'setup.exe\`\\]' '$work/notas.md' | cut -d: -f1) -lt \$(grep -n 'universal.dmg\`\\]' '$work/notas.md' | cut -d: -f1) ] && [ \$(grep -n 'universal.dmg\`\\]' '$work/notas.md' | cut -d: -f1) -lt \$(grep -n 'amd64.deb\`\\]' '$work/notas.md' | cut -d: -f1) ]"
+check "an unknown file is listed apart" has "| Otro archivo |"
+check "the first-run notes are there" has "> [!NOTE]"
 
 for f in "$work"/files/*; do
   name="$(basename "$f")"
